@@ -1,8 +1,16 @@
-"""Génère les images SVG du README de profil (terminal, cartes de projets, boutons).
+"""Génère les images SVG du README de profil : terminal, calendrier de contributions, boutons.
 
 Couleurs et style repris du portfolio (src/index.css) : fond #07050f, néon rose / violet / bleu.
 Usage : python3 generate.py   (écrit dans assets/)
+
+Le calendrier de contributions est lu dans l'API GraphQL de GitHub : jeton dans GITHUB_TOKEN
+(fourni par la GitHub Action) ou, en local, celui de la commande `gh`.
 """
+import json
+import os
+import subprocess
+import urllib.request
+from datetime import date, timedelta
 from html import escape
 from pathlib import Path
 
@@ -76,10 +84,6 @@ def terminal():
         json_line("  ", "qa", ["JUnit 5", "Mockito", "JaCoCo", "GitHub Actions", "AWS S3"], last=True),
         span("}", FG),
         "",
-        prompt("ls projects/"),
-        span("kofia-trans/", SOFT_BLUE, 600) + span("   ", FG) + span("tapakila/", SOFT_BLUE, 600)
-        + span("   ", FG) + span("patrimoine/", SOFT_BLUE, 600),
-        "",
         prompt("") + f'<tspan class="cursor" fill="{SOFT_PINK}">█</tspan>',
     ]
     top, step = 72, 23
@@ -100,18 +104,122 @@ def terminal():
     return window(860, height, "~/sheddy — zsh", "\n".join(body), style)
 
 
-def project(slug, name, lines, tags):
-    body = [f'<text x="26" y="80" class="sans" font-size="20" font-weight="700" fill="{FG}">{escape(name)}</text>']
-    for i, text in enumerate(lines):
-        body.append(f'<text x="26" y="{108 + i * 21}" class="sans" font-size="13.5" fill="{MUTED}">{escape(text)}</text>')
-    x, y = 26, 108 + len(lines) * 21 + 14
-    for tag in tags:
-        w = len(tag) * 7.3 + 18
-        body.append(f'<rect x="{x}" y="{y}" width="{w:.0f}" height="24" rx="4" fill="{SURFACE_2}" stroke="{LINE}"/>'
-                    f'<text x="{x + 9}" y="{y + 16}" class="mono" font-size="12" fill="{STRING}">{escape(tag)}</text>')
-        x += w + 7
-    height = y + 24 + 24
-    return window(420, height, f"~/projects/{slug}", "\n".join(body))
+LOGIN = "Sheddy00"
+LEVELS = {  # du plus discret au plus intense : rose → violet → bleu néon
+    "NONE": SURFACE_2, "FIRST_QUARTILE": "#8a2468", "SECOND_QUARTILE": SOFT_PINK,
+    "THIRD_QUARTILE": VIOLET, "FOURTH_QUARTILE": SOFT_BLUE,
+}
+MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+# langages de programmation seulement (pas HTML / CSS / Shell) pour le décompte des dépôts
+LANGUAGES = {"Java", "Kotlin", "Python", "TypeScript", "JavaScript", "C", "C++", "C#", "Go", "Rust", "OCaml", "Fortran", "PHP"}
+
+QUERY = """query($login: String!) { user(login: $login) {
+  contributionsCollection { contributionCalendar { totalContributions
+    weeks { contributionDays { date contributionCount contributionLevel } } } }
+  repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
+    nodes { primaryLanguage { name } } } } }"""
+
+
+def github_token():
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        return token
+    try:
+        return subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def fetch_activity(token):
+    request = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": QUERY, "variables": {"login": LOGIN}}).encode(),
+        headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.load(response)
+    if payload.get("errors"):
+        raise RuntimeError(payload["errors"])
+    return payload["data"]["user"]
+
+
+def streaks(days):
+    """Série record et série en cours (jours consécutifs avec au moins une contribution)."""
+    best = run = 0
+    for day in days:
+        run = run + 1 if day["contributionCount"] else 0
+        best = max(best, run)
+    current = 0
+    for day in reversed(days):
+        if day["contributionCount"]:
+            current += 1
+        elif current or day["date"] != days[-1]["date"]:  # aujourd'hui peut encore être vide
+            break
+    return best, current
+
+
+def contributions(user):
+    calendar = user["contributionsCollection"]["contributionCalendar"]
+    weeks = calendar["weeks"]
+    days = [day for week in weeks for day in week["contributionDays"]]
+    active = sum(1 for day in days if day["contributionCount"])
+    best, current = streaks(days)
+    repo_languages = {}
+    for repo in user["repositories"]["nodes"]:
+        name = (repo["primaryLanguage"] or {}).get("name")
+        if name in LANGUAGES:
+            repo_languages[name] = repo_languages.get(name, 0) + 1
+    top = sorted(repo_languages.items(), key=lambda item: -item[1])[:4]
+
+    cell, gap = 11, 3
+    x0, y0 = 66, 116
+    body = [f'<text x="28" y="72" class="mono" font-size="14.5" xml:space="preserve">'
+            f'{prompt("git log --stats --since=\"1 year ago\"")}</text>']
+    # jours de la semaine (la colonne commence le dimanche)
+    for row, label in ((1, "lun"), (3, "mer"), (5, "ven")):
+        body.append(f'<text x="28" y="{y0 + row * (cell + gap) + 9}" class="mono" font-size="10.5" fill="{MUTED}">{label}</text>')
+    last_month = None
+    for col, week in enumerate(weeks):
+        x = x0 + col * (cell + gap)
+        first = date.fromisoformat(week["contributionDays"][0]["date"])
+        if first.month != last_month and first.day <= 7 and col < len(weeks) - 2:
+            body.append(f'<text x="{x}" y="{y0 - 9}" class="mono" font-size="10.5" fill="{MUTED}">{MONTHS[first.month - 1]}</text>')
+            last_month = first.month
+        rects = []
+        for day in week["contributionDays"]:
+            row = (date.fromisoformat(day["date"]).weekday() + 1) % 7
+            color = LEVELS.get(day["contributionLevel"], SURFACE_2)
+            stroke = f' stroke="{LINE}"' if day["contributionLevel"] == "NONE" else ""
+            title = f'{day["contributionCount"]} contribution(s) le {date.fromisoformat(day["date"]).strftime("%d/%m/%Y")}'
+            rects.append(f'<rect x="{x}" y="{y0 + row * (cell + gap)}" width="{cell}" height="{cell}" rx="2.5" '
+                         f'fill="{color}"{stroke}><title>{title}</title></rect>')
+        body.append(f'<g class="week" style="animation-delay:{0.3 + col * 0.018:.3f}s">{"".join(rects)}</g>')
+
+    legend_y = y0 + 7 * (cell + gap) + 14
+    lx = x0 + len(weeks) * (cell + gap) - 5 * (cell + gap) - 4
+    body.append(f'<text x="{lx - 44}" y="{legend_y + 9}" class="mono" font-size="10.5" fill="{MUTED}">moins</text>')
+    for k, level in enumerate(LEVELS.values()):
+        stroke = f' stroke="{LINE}"' if k == 0 else ""
+        body.append(f'<rect x="{lx + k * (cell + gap)}" y="{legend_y}" width="{cell}" height="{cell}" rx="2.5" fill="{level}"{stroke}/>')
+    body.append(f'<text x="{lx + 5 * (cell + gap) + 4}" y="{legend_y + 9}" class="mono" font-size="10.5" fill="{MUTED}">plus</text>')
+
+    stats_y = legend_y + 46
+    stats = (span(f"{calendar['totalContributions']}", SOFT_PINK, 700) + span(" contributions", FG)
+             + span("  ·  ", MUTED) + span(str(active), SOFT_VIOLET, 700) + span(" jours actifs", FG)
+             + span("  ·  ", MUTED) + span("série record ", FG) + span(f"{best} j", SOFT_BLUE, 700)
+             + span("  ·  ", MUTED) + span("série en cours ", FG) + span(f"{current} j", SOFT_BLUE, 700))
+    langs = span("dépôts publics : ", MUTED) + span("  ·  ", MUTED).join(
+        span(name, STRING) + span(f" {count}", FG) for name, count in top)
+    body.append(f'<text x="28" y="{stats_y}" class="mono stats" font-size="14" xml:space="preserve">{stats}</text>')
+    body.append(f'<text x="28" y="{stats_y + 26}" class="mono stats" font-size="14" xml:space="preserve">{langs}</text>')
+    updated = date.fromisoformat(days[-1]["date"]).strftime("%d/%m/%Y")
+    body.append(f'<text x="28" y="{stats_y + 54}" class="mono stats" font-size="12" fill="{MUTED}"># mis à jour le {updated}, contributions publiques des 12 derniers mois</text>')
+    height = stats_y + 54 + 26
+    style = """
+  .week { animation: pop .4s ease-out both; }
+  .stats { animation: pop .5s ease-out 1.4s both; }
+  @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .week, .stats { animation: none !important; } }"""
+    return window(860, height, "~/sheddy — git log --stats", "\n".join(body), style)
 
 
 def button(label, primary=False):
@@ -133,19 +241,13 @@ def button(label, primary=False):
 def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "terminal.svg").write_text(terminal(), encoding="utf-8")
-    projects = {
-        "kofia-trans": ("Kofia Trans",
-                        ["Gestion d'une coopérative de transport :", "courses, chauffeurs, revenus, commission."],
-                        ["Spring Boot 4", "JWT", "JDBC", "Flyway"]),
-        "tapakila": ("Tapakila — billetterie",
-                     ["Réservation de billets d'événements, règles", "métier testées, site public et dashboard."],
-                     ["Spring Boot 4", "PostgreSQL", "Neon", "React Admin"]),
-        "patrimoine": ("Patrimoine · Numer Madagascar",
-                       ["Modélisation et projection de patrimoine,", "application desktop Swing."],
-                       ["Java", "Swing", "ANTLR4", "JUnit 5", "JaCoCo 80 %"]),
-    }
-    for slug, (name, lines, tags) in projects.items():
-        (OUT / f"project-{slug}.svg").write_text(project(slug, name, lines, tags), encoding="utf-8")
+    for old in OUT.glob("project-*.svg"):  # anciennes cartes de projets
+        old.unlink()
+    token = github_token()
+    if token:
+        (OUT / "contributions.svg").write_text(contributions(fetch_activity(token)), encoding="utf-8")
+    else:
+        print("Pas de jeton GitHub : calendrier de contributions non mis à jour")
     for slug, label, primary in [("portfolio", "./portfolio ↗", True), ("linkedin", "./linkedin ↗", False),
                                  ("email", "./email ↗", False), ("cv", "./cv.pdf ↗", False)]:
         (OUT / f"btn-{slug}.svg").write_text(button(label, primary), encoding="utf-8")

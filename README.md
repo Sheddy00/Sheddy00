@@ -6,6 +6,6 @@
 
 <br />
 
-<a href="https://github.com/Sheddy00/kofia-trans"><img src="assets/project-kofia-trans.svg" alt="Kofia Trans — gestion d'une coopérative de transport" width="410" /></a> <a href="https://github.com/Tickets-management/tickets-manage-api"><img src="assets/project-tapakila.svg" alt="Tapakila — billetterie d'événements" width="410" /></a> <a href="https://github.com/Sheddy00/patrimoine"><img src="assets/project-patrimoine.svg" alt="Patrimoine — modélisation de patrimoine, application desktop Swing chez Numer Madagascar" width="410" /></a>
+<img src="assets/contributions.svg" alt="Calendrier de contributions GitHub de Sheddy00 sur les 12 derniers mois, mis à jour chaque jour" width="860" />
 
 </div>
