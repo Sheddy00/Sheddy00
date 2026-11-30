@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="151" height="40" viewBox="0 0 151 40" role="img" aria-label="./portfolio ↗">
+<defs><linearGradient id="btn" x1="0" x2="1"><stop offset="0" stop-color="#ff2d95"/><stop offset="1" stop-color="#2f7dff"/></linearGradient></defs>
+<rect x=".5" y=".5" width="150" height="39" rx="5" fill="url(#btn)"/>
+<text x="75.5" y="25" text-anchor="middle" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#ffffff">./portfolio ↗</text>
+</svg>
