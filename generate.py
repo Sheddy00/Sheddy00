@@ -249,7 +249,7 @@ def main():
     else:
         print("Pas de jeton GitHub : calendrier de contributions non mis à jour")
     for slug, label, primary in [("portfolio", "./portfolio ↗", True), ("linkedin", "./linkedin ↗", False),
-                                 ("email", "./email ↗", False), ("cv", "./cv.pdf ↗", False)]:
+                                 ("email", "./email ↗", False)]:
         (OUT / f"btn-{slug}.svg").write_text(button(label, primary), encoding="utf-8")
     print("SVG générés dans", OUT)
 
