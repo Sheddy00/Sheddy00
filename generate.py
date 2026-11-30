@@ -78,7 +78,7 @@ def terminal():
         "",
         prompt("ls projects/"),
         span("kofia-trans/", SOFT_BLUE, 600) + span("   ", FG) + span("tapakila/", SOFT_BLUE, 600)
-        + span("   ", FG) + span("patrilang/", SOFT_BLUE, 600),
+        + span("   ", FG) + span("patrimoine/", SOFT_BLUE, 600),
         "",
         prompt("") + f'<tspan class="cursor" fill="{SOFT_PINK}">█</tspan>',
     ]
@@ -140,9 +140,9 @@ def main():
         "tapakila": ("Tapakila — billetterie",
                      ["Réservation de billets d'événements, règles", "métier testées, site public et dashboard."],
                      ["Spring Boot 4", "PostgreSQL", "Neon", "React Admin"]),
-        "patrilang": ("PatriLang · Numer Madagascar",
-                      ["Modélisation de patrimoine avec un DSL", "en français, application desktop Swing."],
-                      ["ANTLR4", "Swing", "JUnit 5", "JaCoCo 80 %"]),
+        "patrimoine": ("Patrimoine · Numer Madagascar",
+                       ["Modélisation et projection de patrimoine,", "application desktop Swing."],
+                       ["Java", "Swing", "ANTLR4", "JUnit 5", "JaCoCo 80 %"]),
     }
     for slug, (name, lines, tags) in projects.items():
         (OUT / f"project-{slug}.svg").write_text(project(slug, name, lines, tags), encoding="utf-8")

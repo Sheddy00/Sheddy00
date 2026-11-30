@@ -6,6 +6,6 @@
 
 <br />
 
-<a href="https://github.com/Sheddy00/kofia-trans"><img src="assets/project-kofia-trans.svg" alt="Kofia Trans — gestion d'une coopérative de transport" width="410" /></a> <a href="https://github.com/Tickets-management/tickets-manage-api"><img src="assets/project-tapakila.svg" alt="Tapakila — billetterie d'événements" width="410" /></a> <a href="https://my-portfolio-cbgu.vercel.app/#projects"><img src="assets/project-patrilang.svg" alt="PatriLang — DSL de patrimoine chez Numer Madagascar" width="410" /></a>
+<a href="https://github.com/Sheddy00/kofia-trans"><img src="assets/project-kofia-trans.svg" alt="Kofia Trans — gestion d'une coopérative de transport" width="410" /></a> <a href="https://github.com/Tickets-management/tickets-manage-api"><img src="assets/project-tapakila.svg" alt="Tapakila — billetterie d'événements" width="410" /></a> <a href="https://github.com/Sheddy00/patrimoine"><img src="assets/project-patrimoine.svg" alt="Patrimoine — modélisation de patrimoine, application desktop Swing chez Numer Madagascar" width="410" /></a>
 
 </div>
